@@ -20,6 +20,7 @@ import functools
 import hashlib
 import ipaddress
 import random
+import shlex
 import shutil
 import socket
 import ssl
@@ -576,17 +577,24 @@ def fuzz_with_ffuf(domain, wordlist_path, extra_opts, ffuf_bin="ffuf"):
     if shutil.which(ffuf_bin) is None:
         warn("ffuf not found in PATH; skipping HTTP fuzzing.")
         return set()
+    try:
+        extra_args = shlex.split(extra_opts or "")
+    except ValueError as e:
+        warn(f"Could not parse --ffuf-options ({e}); skipping HTTP fuzzing.")
+        return set()
     info("Running ffuf HTTP fuzzing (optional module)...")
     out_file = os.path.join(
         os.getenv("TMPDIR", "/tmp"),
         f"vpnfinder_ffuf_{domain.replace('.', '_')}_{os.getpid()}.json")
     found = set()
     for scheme in ("https", "http"):
-        cmd = (f'ffuf -w {wordlist_path} -u {scheme}://FUZZ.{domain} '
-               f'-mc 200,204,301,302,307,401,403,500 -fs 0 '
-               f'-o {out_file} -of json --silent {extra_opts}')
+        # Argument list, not a shell string: paths with spaces work and
+        # nothing in the domain or options is ever interpreted by a shell.
+        cmd = [ffuf_bin, "-w", wordlist_path, "-u", f"{scheme}://FUZZ.{domain}",
+               "-mc", "200,204,301,302,307,401,403,500", "-fs", "0",
+               "-o", out_file, "-of", "json", "-s"] + extra_args
         try:
-            subprocess.run(cmd, shell=True, capture_output=True,
+            subprocess.run(cmd, capture_output=True,
                            text=True, timeout=1800)
         except subprocess.TimeoutExpired:
             warn(f"ffuf {scheme} timed out.")
@@ -685,10 +693,10 @@ def nmap_service_scan(ip, ports):
     if shutil.which("nmap") is None or not ports:
         return {}
     port_str = ",".join(map(str, ports))
-    cmd = f"nmap -sV -Pn -T4 --open -p {port_str} {ip} -oG -"
+    cmd = ["nmap", "-sV", "-Pn", "-T4", "--open", "-p", port_str, ip, "-oG", "-"]
     services = {}
     try:
-        proc = subprocess.run(cmd, shell=True, capture_output=True,
+        proc = subprocess.run(cmd, capture_output=True,
                               text=True, timeout=600)
     except Exception:
         return {}
@@ -1762,18 +1770,20 @@ def print_origin_report(findings):
     if not findings:
         print(f"  {C.DIM}No CDN-fronted hosts required origin discovery.{C.ENDC}")
         return
-    any_origin = False
+    any_confirmed = any_possible = False
     for host, data in findings.items():
         cdn = data.get("cdn") or "unknown"
         origins = data.get("origins", [])
-        confirmed = [o for o in origins if o["verified"]]
         print(f"\n  {C.BOLD}{host}{C.ENDC}  "
               f"(behind {C.YELLOW}{cdn}{C.ENDC})")
         if not origins:
             print(f"    {C.DIM}no origin candidates verified.{C.ENDC}")
             continue
         for o in origins:
-            any_origin = True
+            if o["verified"]:
+                any_confirmed = True
+            else:
+                any_possible = True
             tag = (f"{C.GREEN}{C.BOLD}CONFIRMED ORIGIN{C.ENDC}" if o["verified"]
                    else f"{C.YELLOW}possible origin{C.ENDC}")
             asn = o.get("asn")
@@ -1783,9 +1793,14 @@ def print_origin_report(findings):
             print(f"        found via : {', '.join(o['methods'])}")
             for reason in o["reasons"]:
                 print(f"        {C.GREEN}+{C.ENDC} {reason}")
-    if any_origin:
+    # Only claim a recovered origin when one was actually verified; unverified
+    # candidates are leads, not findings.
+    if any_confirmed:
         print(f"\n  {C.GREEN}{C.BOLD}>> Real IP address(es) recovered behind the "
               f"CDN above.{C.ENDC}")
+    elif any_possible:
+        print(f"\n  {C.YELLOW}>> Possible origin IPs above are unverified; "
+              f"confirm them before reporting.{C.ENDC}")
 
 
 def write_json(path, target, results, meta, origin_findings=None):
