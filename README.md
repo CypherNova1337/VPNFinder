@@ -5,14 +5,14 @@ Finds an organisation's remote-access gateways and identifies exactly what they'
 ![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 ![python](https://img.shields.io/badge/python-3.8%2B-3776AB?style=flat-square)
 
-## What it does
+## What this is
 
-Every organisation with remote workers has a way in — a FortiGate, a
+Every organisation with remote workers has a way in, a FortiGate, a
 GlobalProtect portal, a Cisco ASA, a Citrix gateway, a Pulse/Ivanti box. These
 are the front door to the internal network, and they have a long history of
 serious, actively exploited vulnerabilities.
 
-Finding them is the easy half. The hard half is knowing *which product* you're
+Finding them is the easy half. The hard half is knowing *which product* your
 looking at, because that determines whether the CVE you're thinking of applies.
 A login page that says nothing and a generic certificate can be any of a dozen
 appliances, and guessing wrong wastes the engagement.
@@ -25,13 +25,13 @@ addresses.
 
 When the target is behind a CDN or WAF, it also works to recover the real origin
 address, because the gateway is frequently reachable directly even when the
-website in front of it isn't.
+website in front of it isnt.
 
-## Why you'd use it
+## Why I built it
 
-- **Names the product**, rather than reporting "something VPN-shaped here."
+- Names the product, rather than reporting "something VPN-shaped here."
 - **Scores with evidence**, so you can see why it reached a conclusion.
-- **Flags relevant CVEs** for the product it identified.
+- Flags relevant CVEs for the product it identified.
 - **Sees past a CDN** to the origin where the gateway usually lives.
 - **Hands off to nmap and ffuf** when you want to go deeper on what it found.
 
@@ -76,7 +76,7 @@ Useful on a large estate where low-confidence noise buries the real gateways.
 python3 vpn-finder.py example.com --skip-brute --skip-ports
 ```
 
-Passive sources only — nothing that looks like scanning.
+Passive sources only - nothing that looks like scanning.
 
 **Widen the search across the org's netblocks**
 
@@ -100,36 +100,36 @@ python3 vpn-finder.py example.com -w vpn_hostnames.txt -t 50
 
 | Flag | Default | What it does |
 |---|---|---|
-| `domain` | — | Target domain |
-| `-o` | — | Write results to a file |
+| `domain` | | Target domain |
+| `-o` | | Write results to a file |
 | `-w` | bundled | Custom hostname wordlist |
-| `-t` | — | Concurrent workers |
-| `--timeout` | — | Per-request timeout |
-| `--min-confidence` | — | Hide results scoring below this |
+| `-t` | | Concurrent workers |
+| `--timeout` | | Per-request timeout |
+| `--min-confidence` | | Hide results scoring below this |
 | `--skip-passive` | off | Skip passive sources |
 | `--skip-brute` | off | Skip hostname brute force |
 | `--skip-ports` | off | Skip port scanning |
 | `--asn-sweep` | off | Sweep the organisation's netblocks |
-| `--sweep-cap` | — | Cap on addresses swept |
+| `--sweep-cap` | | Cap on addresses swept |
 | `--no-origin` | off | Don't attempt origin discovery |
 | `--force-origin` | off | Attempt origin discovery even without a CDN |
 | `--nmap` | off | Run nmap against identified hosts |
 | `--ffuf` | off | Run ffuf against identified hosts |
-| `--ffuf-options` | — | Extra options passed to ffuf |
+| `--ffuf-options` | | Extra options passed to ffuf |
 | `--all` | off | Report everything, including low confidence |
 | `--no-color` | off | Disable coloured output |
-| `--version` | — | Print version and exit |
+| `--version` | | Print version and exit |
 
-## Good to know
+## Caveats
 
 - **A CVE match means the product is a candidate, not that it's vulnerable.**
   Version detection on these appliances is imprecise and many are patched in
   place. Confirm before reporting.
-- **`--asn-sweep` gets big fast.** An organisation's ASN can cover a lot of
+- `--asn-sweep` gets big fast. An organisation's ASN can cover a lot of
   address space. Keep `--sweep-cap` sensible.
-- **Gateways are monitored.** These are the hosts a security team watches most
+- Gateways are monitored. These are the hosts a security team watches most
   closely, and brute forcing hostnames against them is very visible.
-- **Don't authenticate.** Identifying a portal is reconnaissance; trying
+- Don't authenticate. Identifying a portal is reconnaissance; trying
   credentials against it is a different activity needing separate authorisation.
 
 ## Authorised use
@@ -140,4 +140,4 @@ probing it without permission will be treated as an attack.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
